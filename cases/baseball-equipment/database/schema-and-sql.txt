@@ -1,0 +1,155 @@
+USE [master]
+GO
+/****** 若数据库已存在请先删除（首次执行可跳过） ******/
+IF DB_ID('BaseballDb') IS NOT NULL
+BEGIN
+    ALTER DATABASE [BaseballDb] SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
+    DROP DATABASE [BaseballDb];
+END
+GO
+/****** 创建数据库 BaseballDb ******/
+CREATE DATABASE [BaseballDb]
+GO
+USE [BaseballDb]
+GO
+
+/*************************************************************
+ *  表 1：用户表 users
+ *  说明：登录、注册、修改个人信息；role 区分管理员 / 会员权限
+ *************************************************************/
+CREATE TABLE [dbo].[users](
+    [id]        [int] IDENTITY(1,1) NOT NULL,
+    [username]  [varchar](50)   NOT NULL,   -- 登录账号（唯一）
+    [password]  [varchar](100)  NOT NULL,   -- 登录密码
+    [role]      [varchar](20)   NOT NULL,   -- 角色：管理员 / 会员
+    [real_name] [varchar](50)   NULL,       -- 真实姓名
+    [gender]    [varchar](10)   NULL,       -- 性别
+    [phone]     [varchar](20)   NULL,       -- 联系电话
+    [email]     [varchar](100)  NULL,       -- 电子邮箱
+    CONSTRAINT [PK_users] PRIMARY KEY CLUSTERED ([id] ASC),
+    CONSTRAINT [UQ_users_username] UNIQUE ([username])
+)
+GO
+
+/*************************************************************
+ *  表 2：器材分类表 categories
+ *************************************************************/
+CREATE TABLE [dbo].[categories](
+    [id]            [int] IDENTITY(1,1) NOT NULL,
+    [category_name] [varchar](50)   NOT NULL,   -- 分类名称（如：球棒、手套）
+    [description]   [varchar](200)  NULL,       -- 分类描述
+    CONSTRAINT [PK_categories] PRIMARY KEY CLUSTERED ([id] ASC),
+    CONSTRAINT [UQ_categories_name] UNIQUE ([category_name])
+)
+GO
+
+/*************************************************************
+ *  表 3：器材表 equipment
+ *  说明：核心业务主表，category_id 外键关联 categories
+ *************************************************************/
+CREATE TABLE [dbo].[equipment](
+    [id]          [int] IDENTITY(1,1) NOT NULL,
+    [name]        [varchar](100)  NOT NULL,   -- 器材名称
+    [category_id] [int]           NOT NULL,   -- 所属分类（外键）
+    [brand]       [varchar](50)   NULL,       -- 品牌
+    [spec]        [varchar](100)  NULL,       -- 规格型号
+    [price]       [decimal](10,2) NOT NULL,   -- 每日租金
+    [deposit]     [decimal](10,2) NOT NULL,   -- 押金
+    [stock]       [int]           NOT NULL,   -- 库存数量
+    [status]      [varchar](20)   NULL,       -- 状态：在库 / 借出
+    CONSTRAINT [PK_equipment] PRIMARY KEY CLUSTERED ([id] ASC),
+    CONSTRAINT [FK_equipment_category] FOREIGN KEY ([category_id])
+        REFERENCES [dbo].[categories]([id])
+)
+GO
+
+/*************************************************************
+ *  表 4：借用记录表 borrow_records
+ *  说明：核心业务表，双外键关联用户与器材；借出/归还状态流转
+ *************************************************************/
+CREATE TABLE [dbo].[borrow_records](
+    [id]           [int] IDENTITY(1,1) NOT NULL,
+    [username]     [varchar](50)   NOT NULL,   -- 借用人账号（外键）
+    [equipment_id] [int]           NOT NULL,   -- 借用器材编号（外键）
+    [quantity]     [int]           NOT NULL,   -- 借用数量
+    [borrow_date]  [datetime]      NULL,       -- 借出日期
+    [return_date]  [datetime]      NULL,       -- 归还日期
+    [status]       [varchar](20)   NULL,       -- 状态：借用中 / 已归还
+    [fee]          [decimal](10,2) NULL,       -- 本次借用费用
+    CONSTRAINT [PK_borrow_records] PRIMARY KEY CLUSTERED ([id] ASC),
+    CONSTRAINT [FK_borrow_user] FOREIGN KEY ([username])
+        REFERENCES [dbo].[users]([username]),
+    CONSTRAINT [FK_borrow_equipment] FOREIGN KEY ([equipment_id])
+        REFERENCES [dbo].[equipment]([id])
+)
+GO
+
+/*************************************************************
+ *  表 5：借还流水表 borrow_log
+ *  说明：记录每一次借出 / 归还 / 结算的流水账
+ *************************************************************/
+CREATE TABLE [dbo].[borrow_log](
+    [id]        [int] IDENTITY(1,1) NOT NULL,
+    [username]  [varchar](50)   NOT NULL,   -- 操作人账号（外键）
+    [operation] [varchar](20)   NOT NULL,   -- 操作类型：借出登记 / 归还结算
+    [amount]    [decimal](10,2) NOT NULL,   -- 发生金额（租金）
+    [op_time]   [datetime]      NULL,       -- 操作时间
+    CONSTRAINT [PK_borrow_log] PRIMARY KEY CLUSTERED ([id] ASC),
+    CONSTRAINT [FK_log_user] FOREIGN KEY ([username])
+        REFERENCES [dbo].[users]([username])
+)
+GO
+
+/*************************************************************
+ *  初始化测试数据
+ *************************************************************/
+SET IDENTITY_INSERT [dbo].[users] ON
+GO
+INSERT [dbo].[users] ([id],[username],[password],[role],[real_name],[gender],[phone],[email]) VALUES (1, N'admin',   N'123', N'管理员', N'系统管理员', N'男', N'13800138000', N'admin@baseball.com')
+INSERT [dbo].[users] ([id],[username],[password],[role],[real_name],[gender],[phone],[email]) VALUES (2, N'member1', N'123', N'会员',   N'张伟',       N'男', N'13800138001', N'zhangwei@email.com')
+INSERT [dbo].[users] ([id],[username],[password],[role],[real_name],[gender],[phone],[email]) VALUES (3, N'member2', N'123', N'会员',   N'李娜',       N'女', N'13800138002', N'lina@email.com')
+INSERT [dbo].[users] ([id],[username],[password],[role],[real_name],[gender],[phone],[email]) VALUES (4, N'coach',   N'123', N'会员',   N'王教练',     N'男', N'13800138003', N'coach@email.com')
+SET IDENTITY_INSERT [dbo].[users] OFF
+GO
+
+SET IDENTITY_INSERT [dbo].[categories] ON
+GO
+INSERT [dbo].[categories] ([id],[category_name],[description]) VALUES (1, N'球棒',   N'木棒、金属棒、合金棒')
+INSERT [dbo].[categories] ([id],[category_name],[description]) VALUES (2, N'手套',   N'投手手套、内野手套、捕手手套')
+INSERT [dbo].[categories] ([id],[category_name],[description]) VALUES (3, N'护具',   N'头盔、护胸、护腿')
+INSERT [dbo].[categories] ([id],[category_name],[description]) VALUES (4, N'棒球',   N'比赛用球、训练用球')
+INSERT [dbo].[categories] ([id],[category_name],[description]) VALUES (5, N'投球机', N'固定式、移动式投球设备')
+SET IDENTITY_INSERT [dbo].[categories] OFF
+GO
+
+SET IDENTITY_INSERT [dbo].[equipment] ON
+GO
+INSERT [dbo].[equipment] ([id],[name],[category_id],[brand],[spec],[price],[deposit],[stock],[status]) VALUES (1, N'路易斯威尔木棒', 1, N'Louisville', N'34寸/30盎司', CAST(20.00 AS Decimal(10,2)), CAST(300.00 AS Decimal(10,2)), 5,  N'在库')
+INSERT [dbo].[equipment] ([id],[name],[category_id],[brand],[spec],[price],[deposit],[stock],[status]) VALUES (2, N'东方合金棒',     1, N'Easton',     N'32寸/28盎司', CAST(15.00 AS Decimal(10,2)), CAST(200.00 AS Decimal(10,2)), 8,  N'在库')
+INSERT [dbo].[equipment] ([id],[name],[category_id],[brand],[spec],[price],[deposit],[stock],[status]) VALUES (3, N'内野手套',       2, N'Rawlings',   N'11.75英寸',   CAST(10.00 AS Decimal(10,2)), CAST(150.00 AS Decimal(10,2)), 10, N'在库')
+INSERT [dbo].[equipment] ([id],[name],[category_id],[brand],[spec],[price],[deposit],[stock],[status]) VALUES (4, N'捕手手套',       2, N'Wilson',     N'专用款',      CAST(12.00 AS Decimal(10,2)), CAST(180.00 AS Decimal(10,2)), 6,  N'在库')
+INSERT [dbo].[equipment] ([id],[name],[category_id],[brand],[spec],[price],[deposit],[stock],[status]) VALUES (5, N'打击头盔',       3, N'Under Armour', N'均码',       CAST(8.00  AS Decimal(10,2)), CAST(100.00 AS Decimal(10,2)), 12, N'在库')
+INSERT [dbo].[equipment] ([id],[name],[category_id],[brand],[spec],[price],[deposit],[stock],[status]) VALUES (6, N'护腿板',         3, N'Franklin',   N'成人款',      CAST(8.00  AS Decimal(10,2)), CAST(120.00 AS Decimal(10,2)), 9,  N'在库')
+INSERT [dbo].[equipment] ([id],[name],[category_id],[brand],[spec],[price],[deposit],[stock],[status]) VALUES (7, N'比赛用棒球',     4, N'Rawlings',   N' Official',   CAST(2.00  AS Decimal(10,2)), CAST(30.00  AS Decimal(10,2)), 50, N'在库')
+INSERT [dbo].[equipment] ([id],[name],[category_id],[brand],[spec],[price],[deposit],[stock],[status]) VALUES (8, N'移动投球机',     5, N'Jugs',        N'P51 型',      CAST(60.00 AS Decimal(10,2)), CAST(800.00 AS Decimal(10,2)), 3,  N'在库')
+SET IDENTITY_INSERT [dbo].[equipment] OFF
+GO
+
+SET IDENTITY_INSERT [dbo].[borrow_records] ON
+GO
+INSERT [dbo].[borrow_records] ([id],[username],[equipment_id],[quantity],[borrow_date],[return_date],[status],[fee]) VALUES (1, N'member1', 1, 1, N'2026-11-20 09:30:00', NULL,                      N'借用中', NULL)
+INSERT [dbo].[borrow_records] ([id],[username],[equipment_id],[quantity],[borrow_date],[return_date],[status],[fee]) VALUES (2, N'member1', 3, 2, N'2026-11-20 09:30:00', NULL,                      N'借用中', NULL)
+INSERT [dbo].[borrow_records] ([id],[username],[equipment_id],[quantity],[borrow_date],[return_date],[status],[fee]) VALUES (3, N'member2', 5, 1, N'2026-11-21 14:00:00', NULL,                      N'借用中', NULL)
+INSERT [dbo].[borrow_records] ([id],[username],[equipment_id],[quantity],[borrow_date],[return_date],[status],[fee]) VALUES (4, N'coach',   8, 1, N'2026-11-18 10:00:00', N'2026-11-19 16:00:00', N'已归还', CAST(60.00 AS Decimal(10,2)))
+INSERT [dbo].[borrow_records] ([id],[username],[equipment_id],[quantity],[borrow_date],[return_date],[status],[fee]) VALUES (5, N'member2', 7, 10, N'2026-11-15 08:00:00', N'2026-11-16 08:00:00', N'已归还', CAST(20.00 AS Decimal(10,2)))
+SET IDENTITY_INSERT [dbo].[borrow_records] OFF
+GO
+
+SET IDENTITY_INSERT [dbo].[borrow_log] ON
+GO
+INSERT [dbo].[borrow_log] ([id],[username],[operation],[amount],[op_time]) VALUES (1, N'coach',   N'归还结算', CAST(60.00 AS Decimal(10,2)), N'2026-11-19 16:00:00')
+INSERT [dbo].[borrow_log] ([id],[username],[operation],[amount],[op_time]) VALUES (2, N'member2', N'归还结算', CAST(20.00 AS Decimal(10,2)), N'2026-11-16 08:00:00')
+SET IDENTITY_INSERT [dbo].[borrow_log] OFF
+GO
+
+

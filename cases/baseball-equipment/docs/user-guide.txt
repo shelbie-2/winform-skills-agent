@@ -1,0 +1,90 @@
+========================================================
+  棒球器材管理系统  ——  使用说明
+========================================================
+
+【一、开发环境】
+  操作系统：Windows 10/11
+  开发工具：Visual Studio 2022（.NET Framework 4.8）
+  数据库  ：SQL Server（本机实例名为 SQLEXPRESS）
+  技术    ：C# WinForms + ADO.NET（SqlConnection / SqlCommand / SqlDataAdapter + DataTable）
+
+【二、数据库初始化（只需做一次）】
+  1. 打开 SQL Server Management Studio，连接到本机 SQLEXPRESS 实例。
+  2. 新建查询，打开本目录下的 sql.txt，全部选中后执行（F5）。
+     脚本会自动创建数据库 BaseballDb、5 张数据表、主外键关系和测试数据。
+  3. 如果提示数据库已存在，脚本开头已带删除重建逻辑，可直接执行。
+
+【三、连接字符串】
+  采用 ADO.NET 直连写法：每个数据库操作方法内部都单独写一遍
+      SqlConnection myConn = new SqlConnection();
+      myConn.ConnectionString = "Data Source=.\SQLEXPRESS;database=BaseballDb;integrated security=yes";
+  即完全参照参考案例程序的写法，没有做统一封装。
+  如果你的 SQL Server 是默认实例（不是 SQLEXPRESS），把所有方法里的
+  ".\SQLEXPRESS" 改成 "." 即可；其它机器则改成对应的服务器名。
+
+【四、测试账号】
+  管理员：admin   / 123      （可管理所有数据表、用户和分类）
+  会员  ：member1 / 123
+  会员  ：member2 / 123
+  会员  ：coach   / 123
+  也可以点登录页的"注册"按钮自行注册新会员。
+
+【五、数据库表结构（5 张表，含真实主外键）】
+  1. users          用户表        —— 登录 / 注册 / 权限 / 个人信息
+  2. categories     器材分类表    —— 球棒、手套、护具、棒球、投球机
+  3. equipment      器材表        —— 外键 category_id → categories.id
+  4. borrow_records 借用记录表    —— 外键 username → users.username，equipment_id → equipment.id
+  5. borrow_log     借还流水表    —— 外键 username → users.username
+
+【六、核心业务闭环（占系统工作量 2/3 以上）】
+  器材入库（添加/分类管理）
+      → 借出登记（选人+选器材+数量，自动校验并扣减库存）
+      → 归还结算（按 借用天数 × 日租金 × 数量 自动算费，回补库存，写入流水）
+      → 借还明细查询（双表联查）与流水统计
+  其余为登录、注册、修改个人信息、用户管理等辅助功能。
+
+【六.一、用户权限隔离（管理员 / 会员）】
+  ◆ 管理员：拥有全部权限
+     - 可见全部菜单与六宫格卡片（含用户管理、分类管理、添加器材）
+     - 可查看所有器材、所有借还记录、所有流水、所有用户明细
+     - 可对全部数据表进行增删改查
+  ◆ 会员：只能操作与自己相关的数据
+     - 主界面隐藏"用户管理 / 分类管理 / 添加器材"入口，卡片只留 3 张
+     - 借还流水：只能查询到自己的记录（标题显示"我的借还流水"）
+     - 借还登记：借用人固定为自己，不能替他人借出
+     - 归还结算：只能归还自己的借用记录，不能结算他人记录
+     - 借用明细：账号框锁定为自己，无法查看他人明细
+     - 器材信息：可查看，但不能增删改
+
+【七、功能与控件对照】
+  - 主界面：MenuStrip 顶部菜单 + 六宫格彩色卡片快捷入口 + 流水 DataGridView
+  - 器材管理：关键词/分类查询 + ComboBox + DataGridView + 表单增删改
+  - 借还管理：TreeView 状态筛选 + ListView 列表 + ContextMenuStrip 右键菜单
+  - 注册/用户管理：RadioButton 性别选择 + ComboBox 角色 + TextBox 表单
+  - 个人信息：TextBox 表单 + 密码修改
+  覆盖了要求中的 TextBox、Button、MenuStrip、ComboBox、RadioButton、
+  DataGridView、ListView、TreeView 等主要控件。
+
+【八、运行步骤】
+  1. 先按【二】初始化数据库。
+  2. 用 Visual Studio 打开 pro\WindowsFormsApp1\WindowsFormsApp1.sln。
+  3. 按 F5 运行，出现登录界面，输入 admin / 123 进入主界面。
+  4. 主界面点击"器材查看""借还登记"等卡片或顶部菜单体验各功能。
+
+【九、文件结构】
+  sql.txt                    数据库建表 + 测试数据 + 常用 SQL 指令示例
+  使用说明.txt               本文件
+  pro\WindowsFormsApp1\      完整 C# 源代码与解决方案
+     └─ WindowsFormsApp1\
+        ├─ Theme.cs          统一界面风格（绿色主题）
+        ├─ Login.cs          登录
+        ├─ Register.cs       注册
+        ├─ MainView.cs       主界面（菜单+卡片+流水）
+        ├─ EquipmentView.cs  器材管理（CRUD）
+        ├─ AddEquipment.cs   添加器材
+        ├─ CategoryView.cs   器材分类管理
+        ├─ BorrowLog.cs      借还登记与结算（核心）
+        ├─ BorrowDetail.cs   借用明细查询
+        ├─ UserView.cs       用户管理
+        └─ UserInfo.cs       修改个人信息/密码
+========================================================
